@@ -1,0 +1,28 @@
+services:
+  forge:
+    build:
+      context: ./
+      args:
+        uid: "1000"
+        gid: "100"
+
+    environment:
+      COMMANDLINE_ARGS: "--enable-insecure-extension-access"
+
+    volumes:
+      - ./output:/home/forge/sd-webui/output
+      - ./models:/home/forge/sd-webui/models
+      - ./extensions:/home/forge/sd-webui/extensions
+      - ./embeddings:/home/forge/sd-webui/models/embeddings
+      - ./config:/home/forge/sd-webui/config
+
+    ports:
+      - 7860:7860
+
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]

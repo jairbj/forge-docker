@@ -1,0 +1,23 @@
+# --- Personal data (bind-mount contents) ---
+# Keep the folders (via .gitkeep) but ignore their contents.
+models/*
+!models/.gitkeep
+output/*
+!output/.gitkeep
+extensions/*
+!extensions/.gitkeep
+embeddings/*
+!embeddings/.gitkeep
+
+# --- Personal webui settings + secrets (contains Civitai API key) ---
+config/*
+!config/.gitkeep
+
+# --- OS / editor cruft ---
+.DS_Store
+Thumbs.db
+*.swp
+*~
+.idea/
+.vscode/
+docs/superpowers/
