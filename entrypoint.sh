@@ -35,6 +35,14 @@ done
 # cheap: files already owned correctly are only stat'd, not chowned.
 find /home/forge/sd-webui \( \! -uid "$PUID" -o \! -gid "$PGID" \) -exec chown -h "$PUID:$PGID" {} +
 
+# setpriv doesn't reset $HOME: the container starts as root, and Docker sets
+# HOME=/root for that root process, which would otherwise leak into the
+# dropped-privilege launch.py process even though it runs as forge (uid
+# $PUID). Tools that cache under ~ (e.g. triton) would then fail with
+# EACCES trying to write into /root. --reset-env would fix this too, but it
+# also clobbers PATH, breaking the venv-first PATH set at image build time.
+export HOME=/home/forge
+
 exec setpriv --reuid="$PUID" --regid="$PGID" --clear-groups \
     python /home/forge/sd-webui/launch.py \
     --listen \

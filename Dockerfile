@@ -8,6 +8,14 @@ FROM nvidia/cuda:${CUDA_VERSION}-runtime-ubuntu22.04
 # See: https://download.pytorch.org/whl/
 ARG TORCH_INDEX=cu126
 
+# Pinned: official PyTorch wheels dropped Pascal (compute capability 6.x,
+# e.g. Quadro P6000) support starting with the 2.8 series. Unpinned installs
+# silently lose Pascal GPU support on every rebuild once a newer release
+# lands on the index. 2.7.1/0.22.1 is the last pair confirmed working on
+# Pascal via this index.
+ARG TORCH_VERSION=2.7.1
+ARG TORCHVISION_VERSION=0.22.1
+
 # git ref (branch or tag) of Haoming02/sd-webui-forge-classic to clone.
 # Defaults to the moving `neo` branch for local builds; CI pins this to a
 # release tag (e.g. 2.27) so published images are reproducible.
@@ -63,7 +71,7 @@ ENV VIRTUAL_ENV="/home/forge/sd-webui/venv" \
     PYTHON="/home/forge/sd-webui/venv/bin/python3.13"
 
 # PyTorch Pre-Install
-RUN uv pip install torch torchvision \
+RUN uv pip install torch==${TORCH_VERSION} torchvision==${TORCHVISION_VERSION} \
     --index-url "https://download.pytorch.org/whl/${TORCH_INDEX}"
 
 # Persistent Data Directories
@@ -75,7 +83,12 @@ RUN mkdir -p \
         models/embeddings \
         extensions \
         config \
-        output
+        output \
+        tmp
+# ^ tmp: not bind-mounted (webui root isn't persisted), but the default
+# `temp_dir` config setting points here and gradio doesn't create it lazily
+# when a custom temp_dir is configured — without it, the UI (not the API)
+# throws FileNotFoundError saving gallery thumbnails on a fresh container.
 
 # Runtime
 COPY --chown=${uid}:${gid} entrypoint.sh /home/forge/sd-webui/entrypoint.sh
