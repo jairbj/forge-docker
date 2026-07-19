@@ -8,6 +8,11 @@ FROM nvidia/cuda:${CUDA_VERSION}-runtime-ubuntu22.04
 # See: https://download.pytorch.org/whl/
 ARG TORCH_INDEX=cu126
 
+# git ref (branch or tag) of Haoming02/sd-webui-forge-classic to clone.
+# Defaults to the moving `neo` branch for local builds; CI pins this to a
+# release tag (e.g. 2.27) so published images are reproducible.
+ARG FORGE_REF=neo
+
 ENV DEBIAN_FRONTEND=noninteractive \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
@@ -30,10 +35,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         libtcmalloc-minimal4 \
     && rm -rf /var/lib/apt/lists/*
 
-# User (parameterized: defaults match this host's uid/gid, so bind-mounted
-# folders under ./models, ./extensions, ./output, ./config, ./embeddings
-# don't need chown-ing)
-ARG uid=1000
+# User baked at Unraid's own nobody:users identity (99:100). The container
+# starts as root and entrypoint.sh remaps forge to $PUID/$PGID at runtime
+# (Unraid's PUID/PGID convention), so these build args just seed the account
+# used to install into the venv below — they don't need to match any host.
+ARG uid=99
 ARG gid=100
 ARG user=forge
 ARG group=forge
@@ -43,7 +49,7 @@ RUN groupadd -g ${gid} ${group} 2>/dev/null || true \
 WORKDIR /home/forge/sd-webui
 
 # Clone at build time
-RUN git clone --branch neo --depth 1 --filter blob:none \
+RUN git clone --branch ${FORGE_REF} --depth 1 --filter blob:none \
         https://github.com/Haoming02/sd-webui-forge-classic.git . \
     && chown -R ${uid}:${gid} /home/forge
 
@@ -74,6 +80,10 @@ RUN mkdir -p \
 # Runtime
 COPY --chown=${uid}:${gid} entrypoint.sh /home/forge/sd-webui/entrypoint.sh
 RUN chmod +x /home/forge/sd-webui/entrypoint.sh
+
+# Back to root: entrypoint.sh needs it to remap forge to $PUID/$PGID before
+# dropping privileges (via setpriv) to actually run the webui.
+USER root
 
 EXPOSE 7860
 

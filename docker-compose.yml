@@ -1,12 +1,12 @@
 services:
   forge:
+    image: ghcr.io/jairbj/forge-docker:latest
     build:
       context: ./
-      args:
-        uid: "1000"
-        gid: "100"
 
     environment:
+      PUID: "1000"
+      PGID: "100"
       COMMANDLINE_ARGS: "--enable-insecure-extension-access"
 
     volumes:

@@ -43,7 +43,7 @@ The following folders are bind-mounted into the container and are intentionally 
 
 ### uid/gid
 
-`docker-compose.yml` builds the image with `uid: "1000"` / `gid: "100"`, matching a typical single-user Linux desktop. If your host user has a different uid/gid, update these build args in `docker-compose.yml` — otherwise the bind-mounted folders above will hit permission errors instead of working normally.
+The container always starts as root and remaps its internal user to `PUID`/`PGID` at runtime (Unraid's own PUID/PGID convention — the same env vars its docker UI already has fields for), then drops privileges to run the webui. `docker-compose.yml` sets `PUID: "1000"` / `PGID: "100"`, matching a typical single-user Linux desktop. If your host user has a different uid/gid, just change those two environment values — no rebuild needed, and the same prebuilt image (see below) works as-is. If unset, it defaults to Unraid's own `nobody:users` identity (`99`/`100`).
 
 ## 3. Build and run
 
@@ -54,6 +54,29 @@ docker compose logs -f forge  # follow startup logs
 ```
 
 **Heads up on first run:** only `torch`/`torchvision` are pre-installed at build time. All other Python dependencies (webui requirements, extension requirements) are resolved by the webui itself the first time it starts, via `uv`. This means the **first** `docker compose up` after a build takes several minutes longer than subsequent starts — watch the logs, don't assume it's hung.
+
+### Using the prebuilt image instead of building locally
+
+A GitHub Actions workflow (`.github/workflows/build.yml`) polls upstream daily and, whenever a new
+Forge Neo release is tagged, builds this Dockerfile pinned to that tag and publishes it to
+`ghcr.io/jairbj/forge-docker`. `docker-compose.yml` already points `image:` at that tag, so instead
+of building locally you can just pull:
+
+```bash
+docker compose pull      # fetch the latest published image
+docker compose up -d
+```
+
+`docker compose up` still builds locally from your working tree if the image isn't present yet
+(`build:` stays in `docker-compose.yml` as a fallback) — the two aren't mutually exclusive, `pull`
+just gets you the upstream-tracked version without waiting on a local build. Because uid/gid are
+resolved at runtime (see [above](#uidgid)), the same published image works on any host regardless
+of its uid/gid — just set `PUID`/`PGID`.
+
+The workflow can also be triggered manually from the **Actions** tab (`Run workflow`), with an
+optional `tag` input — leave it blank to build whatever the latest upstream release is, or set it
+to build/rebuild a specific one (e.g. to backfill an older release or pick up a local Dockerfile
+change). Manual runs always build, even if that tag was already published.
 
 Once healthy, open:
 
